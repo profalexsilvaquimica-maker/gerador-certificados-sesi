@@ -1,1 +1,51 @@
 :root{font-family:Arial,Helvetica,sans-serif;color:#202b3b;background:#f5f7fa;font-size:14px}*{box-sizing:border-box}body{margin:0}header{background:#fff;border-bottom:1px solid #dce2e9}.shell{max-width:920px;margin:auto;padding:0 16px}.top{display:flex;align-items:center;justify-content:space-between;min-height:54px;gap:12px}.identity strong{font-size:16px}.version,small{color:#687486;font-size:12px}.workspace{padding-top:16px;padding-bottom:24px}.panel{background:white;border:1px solid #dce2e9;border-radius:8px;padding:12px;margin-bottom:10px}.imports{display:grid;grid-template-columns:1fr 1fr;gap:16px}.fileControl{display:flex;flex-direction:column;gap:7px;min-width:0}.fileControl input{width:100%;font-size:12px}.fileControl input::file-selector-button{border:1px solid #c7d2df;background:#f8fafc;border-radius:5px;padding:7px 10px;cursor:pointer;margin-right:8px}.fieldGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.field label{display:block;font-size:12px;font-weight:bold;margin-bottom:4px}.field input,.field select,.search,.format{width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:8px;background:#fff;color:#202b3b;font-size:13px}.field input{margin-top:5px}.format{max-width:360px}.listHeading{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}.listHeading h2{font-size:15px;margin:0}.listHeading span{font-size:12px;color:#64748b}.actions,.outputActions,.formatOptions,.emitBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.actions{margin-bottom:8px}.search{flex:1;min-width:120px}.outline,.primary{font:inherit;font-weight:600;border-radius:5px;padding:8px 12px;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#24364d}.primary{background:#164ea5;color:white;border-color:#164ea5}.outline:disabled,.primary:disabled{opacity:.5;cursor:not-allowed}.students{max-height:380px;overflow:auto;border:1px solid #e2e8f0;border-radius:5px}table{border-collapse:collapse;width:100%;font-size:13px}td{padding:0;border-bottom:1px solid #eef1f5}.studentCheck{display:flex;align-items:center;gap:9px;padding:7px 10px;cursor:pointer}.studentCheck:hover{background:#f4f7fc}.studentCheck input{margin:0;accent-color:#164ea5}summary{font-weight:600;cursor:pointer;color:#24364d}details[open]>summary{margin-bottom:10px}.emitBar{justify-content:space-between;gap:12px}.notice,.inlineWarning{font-size:12px;margin:9px 0 0;padding:8px 10px;background:#f1f5f9;border-radius:5px;overflow-wrap:anywhere}.inlineWarning{background:#fff4e5;color:#85420e}progress{display:block;width:100%;margin-top:10px;accent-color:#164ea5}.help{font-size:12px;color:#64748b;padding:5px}.help p{line-height:1.5}.previewOverlay{position:fixed;inset:0;z-index:100;background:#fff;display:flex;flex-direction:column}.previewBar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #dce2e9}.previewOverlay iframe{width:100%;flex:1;border:0}@media(max-width:650px){.imports,.fieldGrid{grid-template-columns:1fr}.emitBar{align-items:stretch}.formatOptions,.outputActions{width:100%}.formatOptions button,.outputActions button{flex:1}.identity strong{font-size:14px}}
+/* v2.2 — identidade institucional */
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#19304d;background:#eef3f9}
+body{min-height:100vh;background:linear-gradient(145deg,#f1f5fa,#e7eff8)}
+.shell{max-width:1080px;padding-left:24px;padding-right:24px}
+header{border-top:5px solid #174a9c;border-bottom:1px solid #dbe4ef;box-shadow:0 3px 16px #17375b08}
+.top{min-height:104px;padding-top:14px;padding-bottom:14px}
+.identity{display:flex;align-items:center;gap:26px}
+.schoolLogo{display:block;width:200px;height:auto;object-fit:contain;flex-shrink:0}
+.brandTitle{border-left:1px solid #dbe4ef;padding-left:26px}
+.brandTitle>span{font-size:10px;font-weight:750;letter-spacing:1.8px;color:#54708f}
+.brandTitle h1{font-size:25px;line-height:1.25;letter-spacing:-.7px;margin:5px 0 0;color:#173d73}
+.version{background:#eff4fc;color:#375b89;padding:5px 11px;border-radius:20px;font-weight:600}
+.workspace{padding-top:26px;padding-bottom:40px}
+.imports{gap:16px;margin-bottom:16px}
+.fileControl{position:relative;display:flex;flex-direction:row;align-items:flex-start;gap:16px;background:#fff;border:1px solid #d6e1ee;border-radius:14px;padding:22px;min-height:148px;cursor:pointer;box-shadow:0 5px 16px #17427806;transition:border-color .15s,box-shadow .15s}
+.fileControl:hover,.fileControl:focus-within{border-color:#5387ca;box-shadow:0 5px 20px #17427815}
+.fileControl input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.fileControl input:disabled{cursor:not-allowed}
+.fileIcon{display:grid;place-items:center;width:50px;height:56px;border-radius:10px;background:#e8f0fd;color:#174a9c;font-size:13px;font-weight:850;letter-spacing:.4px;flex-shrink:0}
+.excelCard .fileIcon{background:#e8f5ed;color:#19824b}
+.fileBody{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.fileBody strong{font-size:16px;color:#193d6e}
+.fileBody small{overflow-wrap:anywhere;line-height:1.4}
+.chooseFile{display:inline-flex;align-items:center;font-size:12px;font-weight:700;color:#164ea5;background:#eef4ff;border:1px solid #dce8fc;border-radius:7px;padding:8px 12px;margin-top:4px}
+.excelCard .chooseFile{color:#197547;background:#eef8f2;border-color:#d8eee1}
+.panel{padding:18px;border-radius:12px;border-color:#dbe4ef;margin-bottom:14px;box-shadow:0 3px 12px #17375b05}
+summary{color:#234b7e;font-size:14px}
+.listHeading h2,.emission h2{font-size:17px;color:#173d73;margin:0 0 12px}
+.listHeading h2{margin:0}
+.listHeading span{background:#eaf2fd;padding:5px 10px;border-radius:20px;font-weight:600;color:#315b92}
+.actions{gap:8px;margin:12px 0}
+.search,.field input,.field select,.format{padding:10px;border-radius:7px}
+.outline,.primary{border-radius:8px;padding:10px 15px}
+.primary{background:#174a9c;border-color:#174a9c}
+.primary:hover:not(:disabled){background:#103d87}
+.outline:hover:not(:disabled){background:#f0f5fd;border-color:#9eb8d9}
+.students{border-radius:8px;max-height:340px}
+.studentCheck{padding:10px 13px;gap:11px}
+.studentCheck input{width:16px;height:16px}
+.emission{border-top:3px solid #174a9c}
+.formatOptions{padding:4px;background:#edf2f9;border-radius:10px;gap:4px}
+.formatOptions button{border:0;box-shadow:none}
+.formatOptions .outline{background:transparent;color:#47617e}
+.formatOptions .primary{background:#fff;color:#174a9c;box-shadow:0 2px 5px #17375b18}
+.outputActions>.primary{padding:12px 22px}
+.inlineWarning{border:1px solid #f0dec2;background:#fff9ef;padding:10px 12px;border-radius:8px}
+.notice{background:#eef4fc;border:1px solid #dae6f7;color:#234b7e;border-radius:8px}
+.help{padding:6px 3px;color:#59718f}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #5289d3;outline-offset:2px}
+@media(max-width:650px){.shell{padding-left:14px;padding-right:14px}.identity{gap:12px;flex-wrap:wrap}.schoolLogo{width:150px}.brandTitle{padding-left:0;border-left:0}.brandTitle h1{font-size:20px}.top{min-height:90px}.imports{grid-template-columns:1fr;gap:10px}.fileControl{min-height:112px;padding:16px}.workspace{padding-top:16px}.panel{padding:14px}}
