@@ -14,7 +14,7 @@ function numberDisplay(v:string){if(!numeric(v))return v;return Number(v.replace
 function printNumber(value:string,kind:'note'|'frequency'|'hours'){const v=value.trim().replace(/\s*%$/,'');if(!numeric(v))return value;const n=Number(v.replace(',','.'));return n.toLocaleString('pt-BR',{minimumFractionDigits:kind==='hours'?0:2,maximumFractionDigits:kind==='hours'?4:2,useGrouping:false})+(kind==='frequency'?'%':'')}
 function series(m:Enrollment){const h=m.habilitacao.match(/([1-9])\s*[º°ª]?\s*ano/i);if(h)return Number(h[1]);const s=Number(m.serie);return s>=1&&s<=9?s:0}
 export default function Historicos(){
- const {registry,error}=useRegistry();const [search,setSearch]=useState(''),[student,setStudent]=useState<Entry|null>(null),[columns,setColumns]=useState<Column[]>(years.map(blank)),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false),[model,setModel]=useState<ArrayBuffer|null>(null),[modelName,setModelName]=useState(''),[personal,setPersonal]=useState({nome:'',nascimento:'',cidade:'',uf:'',pai:'',mae:''}),[obs,setObs]=useState(''),[date,setDate]=useState(new Date().toISOString().slice(0,10));const request=useRef(0);
+ const {registry,error,academicRead}=useRegistry();const [search,setSearch]=useState(''),[student,setStudent]=useState<Entry|null>(null),[columns,setColumns]=useState<Column[]>(years.map(blank)),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false),[model,setModel]=useState<ArrayBuffer|null>(null),[modelName,setModelName]=useState(''),[personal,setPersonal]=useState({nome:'',nascimento:'',cidade:'',uf:'',pai:'',mae:''}),[obs,setObs]=useState(''),[date,setDate]=useState(new Date().toISOString().slice(0,10));const request=useRef(0);
  const [modelStatus,setModelStatus]=useState('Verificando modelo institucional...');
  const modelRequest=useRef(0);
  function validateModel(buffer:ArrayBuffer){const zip=new PizZip(buffer);const xml=zip.file('word/document.xml')?.asText()||'';if(!xml.includes('{{NOME}}')||!xml.includes('{{FILIACAO}}')||!xml.includes('{{DATA_EMISSAO}}'))throw Error('Selecione o modelo institucional preparado para o sistema.');return buffer}
@@ -25,7 +25,7 @@ export default function Historicos(){
  function update(i:number,p:Partial<Column>){setConfirmed(false);setColumns(prev=>prev.map((c,j)=>i===j?{...c,...p}:c))}
  async function loadColumn(m:Enrollment):Promise<Column>{
  const c:Column={...blank(),key:enrollmentKey(m),ano:m.ano,escola:'ESCOLA SESI ANANINDEUA',cidade:'ANANINDEUA/PA'};
- const a=await readAcademic(c.key);if(!a){c.avisos.push('Sem dados acadêmicos importados.');return c}
+ const a=await academicRead(c.key);if(!a){c.avisos.push('Sem dados acadêmicos importados.');return c}
  c.frequencia=formatFrequency(a.frequencia);c.carga=printNumber(a.carga,'hours');
  if(a.xml){const doc=new DOMParser().parseFromString(a.xml,'application/xml');if(doc.querySelector('parsererror')){c.avisos.push('XML inválido.');return c}
  for(const d of Array.from(doc.querySelectorAll('RESULTADOS > D'))){const name=d.getAttribute('N')||'',target=discipline(name);const es=Array.from(d.querySelectorAll('E'));c.etapas.push(name+': '+es.map(e=>(e.getAttribute('N')||e.getAttribute('C'))+' = '+(e.getAttribute('V')??'—')).join(' | '));if(!target){c.avisos.push('Disciplina não mapeada: '+name);continue}
