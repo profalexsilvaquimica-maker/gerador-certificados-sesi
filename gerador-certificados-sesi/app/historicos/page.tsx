@@ -44,6 +44,16 @@ export default function Historicos(){
  const getText=(e:Element)=>Array.from(e.getElementsByTagNameNS(ns,'t')).map(t=>t.textContent||'').join('');
  function replace(e:Element,v:string){const ts=Array.from(e.getElementsByTagNameNS(ns,'t'));if(!ts.length)throw Error('Campo do modelo sem texto editável.');ts[0].textContent=v;ts[0].setAttribute('xml:space','preserve');ts.slice(1).forEach(t=>t.textContent='')}
  const grade=tables.find(t=>getText(t).includes('FREQUÊNCIA ANUAL')&&getText(t).includes('MATEMÁTICA'));const traj=tables.find(t=>getText(t).includes('ESTABELECIMENTO DE ENSINO')&&getText(t).includes('CIDADE/UF'));if(!grade||!traj)throw Error('Tabelas institucionais não reconhecidas.');
+ // The institutional tables were floating; use normal text flow so observations always follow both tables.
+ for(const table of [grade,traj]){
+ const pr=direct(table,'tblPr')[0];if(!pr)continue;
+ for(const n of ['tblpPr','tblOverlap'])for(const x of direct(pr,n))x.remove();
+ let jc=direct(pr,'jc')[0];if(!jc){jc=doc.createElementNS(ns,'w:jc');pr.insertBefore(jc,Array.from(pr.children).find(x=>['tblCellSpacing','tblInd','tblBorders','shd','tblLayout','tblCellMar','tblLook'].includes(x.localName))||null)}jc.setAttributeNS(ns,'w:val','center');
+ }
+ if(grade.parentNode===traj.parentNode){
+ let node=grade.nextElementSibling;while(node&&node!==traj){const next=node.nextElementSibling;if(node.localName==='p'&&!getText(node).trim()&&!node.getElementsByTagNameNS(ns,'drawing').length&&!node.getElementsByTagNameNS(ns,'pict').length)node.remove();node=next}
+ const gap=doc.createElementNS(ns,'w:p'),pp=doc.createElementNS(ns,'w:pPr'),sp=doc.createElementNS(ns,'w:spacing');for(const [k,v] of [['before','0'],['after','0'],['line','60'],['lineRule','exact']])sp.setAttributeNS(ns,'w:'+k,v);pp.appendChild(sp);gap.appendChild(pp);traj.parentNode!.insertBefore(gap,traj);
+ }
  // Equalize the nine grade columns without changing the table total width or typography.
  const grid=direct(grade,'tblGrid')[0];const gridCols=grid?direct(grid,'gridCol'):[];
  if(gridCols.length===11){
@@ -69,7 +79,7 @@ export default function Historicos(){
  }
  for(const para of direct(cell,'p')){
  const pp=ensure(para,'pPr',['r','hyperlink','bookmarkStart','bookmarkEnd']);
- const spacing=ensure(pp,'spacing',['ind','contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','rPr','sectPr','pPrChange']);set(spacing,'before','0');set(spacing,'after','0');set(spacing,'line','240');set(spacing,'lineRule','auto');
+ const spacing=ensure(pp,'spacing',['ind','contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','rPr','sectPr','pPrChange']);set(spacing,'before','0');set(spacing,'after','0');
  if(horizontal){const ind=ensure(pp,'ind',['contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','rPr','sectPr','pPrChange']);for(const at of Array.from(ind.attributes))ind.removeAttributeNode(at);set(ind,'left','0');set(ind,'right','0');set(ind,'firstLine','0');const jc=ensure(pp,'jc',['textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange']);set(jc,'val','center');}
 
  }
