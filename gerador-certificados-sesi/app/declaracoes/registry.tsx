@@ -83,7 +83,7 @@ export function useRegistry(){
  async function academicRead(k:string){const m=await manifest();if(!m)return readAcademic(k);if(m.dados.status!=='pronto')throw Error('Base em migração.');const r=await centralRequest('/rest/v1/cd_resultados?matricula_id=eq.'+encodeURIComponent(k)+'&select=xml_compactado,frequencia,carga',session.token);if(!r.ok)throw Error('Falha ao consultar notas.');const a=(await r.json())[0];if(!a)return undefined;const bytes=Uint8Array.from(String(a.xml_compactado).slice(2).match(/../g)!,v=>parseInt(v,16));return {xml:await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text(),frequencia:a.frequencia,carga:a.carga}}
  return {registry,save,error,ready,academicRead};
 }
-export function RegistryPanel({registry,save}:{registry:Registry,save:(r:Registry,a?:Map<string,AcademicRecord>)=>Promise<boolean>}){
+export function RegistryPanel({registry,save,academicRead}:{registry:Registry,save:(r:Registry,a?:Map<string,AcademicRecord>)=>Promise<boolean>,academicRead:(k:string)=>Promise<AcademicRecord|undefined>}){
  const picker=useRef<HTMLInputElement>(null);
  const [loading,setLoading]=useState(false);
  const [saving,setSaving]=useState(false);const [academicView,setAcademicView]=useState<{key:string,data?:AcademicRecord,error?:string}|null>(null);
@@ -128,7 +128,7 @@ export function RegistryPanel({registry,save}:{registry:Registry,save:(r:Registr
  setMsg('Conferência concluída. Confira os totais antes de confirmar.');setPending({data:next,added:added.size,updated:updated.size,classes,records:valid,errors,academic,academicErrors,frequency,hours});
  }catch(e){setMsg(e instanceof Error?e.message:'Erro ao importar a planilha.')}finally{setLoading(false)}}
  async function confirmImport(){if(!pending||saving)return;setSaving(true);setMsg('');try{if(!await save(pending.data,pending.academic))throw Error('Dados acadêmicos gravados, mas o cadastro não foi salvo. Confira o espaço local e repita a importação.');setMsg('Importação concluída. '+pending.academic.size+' vínculos acadêmicos gravados.');setPending(null)}catch(e){setMsg(e instanceof Error?e.message:'Falha ao salvar importação.')}finally{setSaving(false)}}
- async function showAcademic(m:Enrollment){const k=enrollmentKey(m);setAcademicView({key:k});try{const data=await readAcademic(k);setAcademicView(p=>p?.key===k?{key:k,data,error:data?undefined:'Sem resultados acadêmicos importados para este vínculo.'}:p)}catch{setAcademicView(p=>p?.key===k?{key:k,error:'Falha ao ler os resultados acadêmicos.'}:p)}}
+ async function showAcademic(m:Enrollment){const k=enrollmentKey(m);setAcademicView({key:k});try{const data=await academicRead(k);setAcademicView(p=>p?.key===k?{key:k,data,error:data?undefined:'Sem resultados acadêmicos importados para este vínculo.'}:p)}catch{setAcademicView(p=>p?.key===k?{key:k,error:'Falha ao ler os resultados acadêmicos.'}:p)}}
  const [tab,setTab]=useState<'alunos'|'turmas'|'funcionarios'>('alunos');
  const [draft,setDraft]=useState<Entry>({id:'',nome:''});
  const [newClass,setNewClass]=useState(false);
