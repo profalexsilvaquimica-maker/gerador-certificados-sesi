@@ -44,29 +44,23 @@ export default function Historicos(){
  const getText=(e:Element)=>Array.from(e.getElementsByTagNameNS(ns,'t')).map(t=>t.textContent||'').join('');
  function replace(e:Element,v:string){const ts=Array.from(e.getElementsByTagNameNS(ns,'t'));if(!ts.length)throw Error('Campo do modelo sem texto editável.');ts[0].textContent=v;ts[0].setAttribute('xml:space','preserve');ts.slice(1).forEach(t=>t.textContent='')}
  const grade=tables.find(t=>getText(t).includes('FREQUÊNCIA ANUAL')&&getText(t).includes('MATEMÁTICA'));const traj=tables.find(t=>getText(t).includes('ESTABELECIMENTO DE ENSINO')&&getText(t).includes('CIDADE/UF'));if(!grade||!traj)throw Error('Tabelas institucionais não reconhecidas.');
- // Apply identical explicit formatting to every academic value, independently of template styles.
- function academicCell(cell:Element,value:string,isLabel=false){
-  const elem=(n:string)=>doc.createElementNS(ns,'w:'+n);
-  const set=(e:Element,n:string,v:string)=>e.setAttributeNS(ns,'w:'+n,v);
-  const insert=(parent:Element,n:string,before:string[])=>{let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,Array.from(parent.children).find(x=>before.includes(x.localName))||null)}return child};
-  const tcPr=insert(cell,'tcPr',['p','tbl']);
-  for(const n of ['tcFitText','vAlign','tcMar','noWrap'])for(const el of direct(tcPr,n))el.remove();
-  const nowrap=insert(tcPr,'noWrap',['tcMar','textDirection','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);set(nowrap,'val','1');
-  const mar=insert(tcPr,'tcMar',['textDirection','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);
-  for(const side of ['top','left','bottom','right']){const m=elem(side);set(m,'w',isLabel&&side==='left'?'40':'0');set(m,'type','dxa');mar.appendChild(m)}
-  set(insert(tcPr,'vAlign',['hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']),'val','center');
-  for(const para of direct(cell,'p'))para.remove();
-  const para=elem('p'),pp=elem('pPr'),spacing=elem('spacing'),ind=elem('ind'),jc=elem('jc'),alignment=elem('textAlignment'),run=elem('r'),rp=elem('rPr'),t=elem('t');
-  const applyFont=(r:Element)=>{const fonts=elem('rFonts');for(const k of ['ascii','hAnsi','cs','eastAsia'])set(fonts,k,'Arial');r.appendChild(fonts);for(const [n,v] of [['b',isLabel?'1':'0'],['bCs',isLabel?'1':'0'],['i','0'],['iCs','0'],['spacing','0'],['w','100'],['position','0'],['sz',isLabel?'18':'14'],['szCs',isLabel?'18':'14']]){const e=elem(n);set(e,'val',v);r.appendChild(e)}};
-  set(spacing,'before','0');set(spacing,'after','0');set(spacing,'line','220');set(spacing,'lineRule','exact');set(ind,'left','0');set(ind,'right','0');set(ind,'firstLine','0');set(jc,'val',isLabel?'left':'center');set(alignment,'val','center');
-  const markRp=elem('rPr');applyFont(markRp);pp.append(spacing,ind,jc,alignment,markRp);applyFont(rp);t.textContent=value;t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');run.append(rp,t);para.append(pp,run);cell.appendChild(para);
+ function centerCell(cell:Element,horizontal:boolean){
+ const elem=(n:string)=>doc.createElementNS(ns,'w:'+n);
+ const set=(e:Element,n:string,v:string)=>e.setAttributeNS(ns,'w:'+n,v);
+ function ensure(parent:Element,n:string,before:string[]){let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,Array.from(parent.children).find(x=>before.includes(x.localName))||null)}return child}
+ const tcPr=ensure(cell,'tcPr',['p','tbl']);
+ const va=ensure(tcPr,'vAlign',['hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);set(va,'val','center');
+ if(horizontal)for(const para of direct(cell,'p')){
+ const pp=ensure(para,'pPr',['r','hyperlink','bookmarkStart','bookmarkEnd']);
+ const jc=ensure(pp,'jc',['textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange']);set(jc,'val','center');
+ }
  }
  for(const row of direct(grade,'tr')){
-  const cells=direct(row,'tc');const label=cells.find(c=>disciplines.includes(getText(c).trim())||['FREQUÊNCIA ANUAL %','CARGA HORÁRIA ANUAL'].includes(getText(c).trim()));if(!label)continue;
-  const name=getText(label).trim(),pos=cells.indexOf(label);if(cells.length-pos-1!==9)throw Error('Número de colunas inesperado na tabela de notas.');
-  academicCell(label,name,true);
-  const kind=name==='FREQUÊNCIA ANUAL %'?'frequency':name==='CARGA HORÁRIA ANUAL'?'hours':'note';
-  years.forEach((_,i)=>{const c=columns[i],v=kind==='frequency'?c.frequencia:kind==='hours'?c.carga:c.notas[name]||'';academicCell(cells[pos+i+1],printNumber(v,kind))});
+ const cells=direct(row,'tc');const label=cells.find(c=>disciplines.includes(getText(c).trim())||['FREQUÊNCIA ANUAL %','CARGA HORÁRIA ANUAL'].includes(getText(c).trim()));if(!label)continue;
+ const name=getText(label).trim(),pos=cells.indexOf(label);if(cells.length-pos-1!==9)throw Error('Número de colunas inesperado na tabela de notas.');
+ centerCell(label,false);
+ const kind=name==='FREQUÊNCIA ANUAL %'?'frequency':name==='CARGA HORÁRIA ANUAL'?'hours':'note';
+ years.forEach((_,i)=>{const c=columns[i],v=kind==='frequency'?c.frequencia:kind==='hours'?c.carga:c.notas[name]||'';const cell=cells[pos+i+1];replace(cell,printNumber(v,kind));centerCell(cell,true)});
  }
  for(const row of direct(traj,'tr')){const cells=direct(row,'tc');const n=Number(getText(cells[0]||row).match(/^([1-9])\s*[º°ª]/)?.[1]);if(!n)continue;if(cells.length!==4)throw Error('Estrutura da trajetória incompatível.');const c=columns[n-1];replace(cells[1],c.ano);replace(cells[2],c.escola);replace(cells[3],c.cidade)}
  const birth=personal.nascimento.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);const longDate=(d:Date)=>d.toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}).toUpperCase();
