@@ -48,7 +48,20 @@ export default function Historicos(){
  const elem=(n:string)=>doc.createElementNS(ns,'w:'+n);
  const prop=(parent:Element,n:string)=>{let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,parent.firstChild)}return child};
  const set=(e:Element,n:string,v:string)=>e.setAttributeNS(ns,'w:'+n,v);
- const tcPr=prop(cell,'tcPr');let nowrap=direct(tcPr,'noWrap')[0];if(!nowrap){nowrap=elem('noWrap');const next=Array.from(tcPr.children).find(x=>['tcMar','textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange'].includes(x.localName));tcPr.insertBefore(nowrap,next||null)}set(nowrap,'val','1');if(kind==='frequency'){let fit=direct(tcPr,'tcFitText')[0];if(!fit){fit=elem('tcFitText');const next=Array.from(tcPr.children).find(x=>['vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange'].includes(x.localName));tcPr.insertBefore(fit,next||null)}set(fit,'val','1');let mar=direct(tcPr,'tcMar')[0];if(!mar){mar=elem('tcMar');const next=Array.from(tcPr.children).find(x=>['textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange'].includes(x.localName));tcPr.insertBefore(mar,next||null)}for(const side of ['left','right']){let m=direct(mar,side)[0];if(!m){m=elem(side);mar.appendChild(m)}set(m,'w','20');set(m,'type','dxa')}}
+ const tcPr=prop(cell,'tcPr');let nowrap=direct(tcPr,'noWrap')[0];if(!nowrap){nowrap=elem('noWrap');const next=Array.from(tcPr.children).find(x=>['tcMar','textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange'].includes(x.localName));tcPr.insertBefore(nowrap,next||null)}set(nowrap,'val','1');if(kind==='frequency'){
+ const val=printNumber(v,kind);
+ const insert=(parent:Element,n:string,before:string[])=>{let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,Array.from(parent.children).find(x=>before.includes(x.localName))||null)}return child};
+ const fit=direct(tcPr,'tcFitText')[0];if(fit)fit.remove();
+ set(insert(tcPr,'vAlign',['hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']),'val','center');
+ const mar=insert(tcPr,'tcMar',['textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);
+ for(const side of ['top','left','bottom','right']){const m=insert(mar,side,[]);set(m,'w','0');set(m,'type','dxa')}
+ for(const para of direct(cell,'p'))para.remove();
+ const para=elem('p'),pp=elem('pPr'),spacing=elem('spacing'),ind=elem('ind'),jc=elem('jc'),run=elem('r'),rp=elem('rPr'),fonts=elem('rFonts'),sz=elem('sz'),szCs=elem('szCs'),t=elem('t');
+ set(spacing,'before','0');set(spacing,'after','0');set(spacing,'line','240');set(spacing,'lineRule','auto');set(ind,'left','0');set(ind,'right','0');set(ind,'firstLine','0');set(jc,'val','center');
+ for(const k of ['ascii','hAnsi','cs','eastAsia'])set(fonts,k,'Arial');
+ set(sz,'val','14');set(szCs,'val','14');pp.append(spacing,ind,jc);rp.append(fonts,sz,szCs);t.textContent=val;run.append(rp,t);para.append(pp,run);cell.appendChild(para);
+ return;
+ }
  for(const para of direct(cell,'p')){const pp=prop(para,'pPr');let jc=direct(pp,'jc')[0];if(!jc){jc=elem('jc');const next=Array.from(pp.children).find(x=>['textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange'].includes(x.localName));pp.insertBefore(jc,next||null)}set(jc,'val','center');
  for(const run of direct(para,'r')){const rp=prop(run,'rPr');for(const name of ['sz','szCs']){let sz=direct(rp,name)[0];if(!sz){sz=elem(name);const next=Array.from(rp.children).find(x=>(name==='sz'?['szCs']:[]).concat(['highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang','eastAsianLayout','specVanish','oMath','rPrChange']).includes(x.localName));rp.insertBefore(sz,next||null)}set(sz,'val',kind==='frequency'?'14':'16')}}}
  })}
