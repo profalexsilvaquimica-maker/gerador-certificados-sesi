@@ -2,6 +2,61 @@
 import {useState,useEffect,useRef} from 'react';
 import PizZip from 'pizzip';
 import * as XLSX from 'xlsx';
+
+type ZipEntry={offset:number,size:number,expanded:number,method:number};
+async function zipIndex(file:File){
+ const tailStart=Math.max(0,file.size-65557),tail=new DataView(await file.slice(tailStart).arrayBuffer());
+ let end=-1;for(let i=tail.byteLength-22;i>=0;i--){if(tail.getUint32(i,true)===0x06054b50&&i+22+tail.getUint16(i+20,true)===tail.byteLength){end=i;break}}
+ if(end<0)throw Error('Arquivo XLSX inválido.');
+ const count=tail.getUint16(end+10,true),size=tail.getUint32(end+12,true),offset=tail.getUint32(end+16,true);
+ const buf=await file.slice(offset,offset+size).arrayBuffer(),view=new DataView(buf),entries=new Map<string,ZipEntry>();
+ let at=0;for(let i=0;i<count;i++){if(view.getUint32(at,true)!==0x02014b50)throw Error('Índice ZIP inválido.');const n=view.getUint16(at+28,true),extra=view.getUint16(at+30,true),comment=view.getUint16(at+32,true);const name=new TextDecoder().decode(new Uint8Array(buf,at+46,n));entries.set(name,{method:view.getUint16(at+10,true),size:view.getUint32(at+20,true),expanded:view.getUint32(at+24,true),offset:view.getUint32(at+42,true)});at+=46+n+extra+comment}
+ return entries;
+}
+async function* xmlChunks(file:File,e:ZipEntry){
+ const h=new DataView(await file.slice(e.offset,e.offset+30).arrayBuffer());if(h.getUint32(0,true)!==0x04034b50)throw Error('Entrada ZIP inválida.');
+ const start=e.offset+30+h.getUint16(26,true)+h.getUint16(28,true);
+ const raw=file.slice(start,start+e.size).stream();
+ const stream=e.method===0?raw:e.method===8?raw.pipeThrough(new DecompressionStream('deflate-raw')):null;
+ if(!stream)throw Error('Compressão XLSX não suportada.');
+ const reader=stream.getReader(),decoder=new TextDecoder();try{while(true){const q=await reader.read();if(q.done)break;const t=decoder.decode(q.value,{stream:true});if(t)yield t}const end=decoder.decode();if(end)yield end}finally{reader.releaseLock()}
+}
+async function* xmlElements(file:File,e:ZipEntry,tag:string){
+ let pending='';const open=new RegExp('<'+tag+'(?=[\\s/>])'),close='</'+tag+'>';
+ for await(const chunk of xmlChunks(file,e)){pending+=chunk;let pos=0;
+ while(true){const m=open.exec(pending.slice(pos));if(!m){pending=pending.slice(Math.max(pos,pending.length-tag.length-2));break}const start=pos+m.index;const head=pending.indexOf('>',start);if(head<0){pending=pending.slice(start);break}
+ if(pending[head-1]==='/'){yield pending.slice(start,head+1);pos=head+1;continue}
+ const end=pending.indexOf(close,head+1);if(end<0){pending=pending.slice(start);break}yield pending.slice(start,end+close.length);pos=end+close.length;
+ }
+ }
+ if(open.test(pending))throw Error('XML interno incompleto no Excel.');
+}
+function unxml(s:string){return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,(all,v:string)=>{if(v[0]==='#'){const n=v[1].toLowerCase()==='x'?parseInt(v.slice(2),16):Number(v.slice(1));return Number.isFinite(n)&&n>=0&&n<=0x10ffff?String.fromCodePoint(n):all}return ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"} as Record<string,string>)[v]??all}).replace(/_x([0-9A-Fa-f]{4})_/g,(_,v:string)=>String.fromCharCode(parseInt(v,16)))}
+function texts(xml:string){let value='';for(const m of xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g))value+=unxml(m[1]);return value}
+function attr(xml:string,name:string){return new RegExp('(?:^|\\s)'+name+'="([^"]*)"').exec(xml)?.[1]||''}
+async function readLargeRM(file:File,progress:(s:string)=>void):Promise<unknown[][]|null>{
+ if(!/\.xlsx$/i.test(file.name))return null;
+ const entries=await zipIndex(file),shared=entries.get('xl/sharedStrings.xml'),sheet=entries.get('xl/worksheets/sheet1.xml');
+ if(!shared||!sheet||Math.max(shared.expanded,sheet.expanded)<20000000)return null;
+ const strings:string[]=[];progress('Lendo textos do Excel em partes...');
+ for await(const part of xmlElements(file,shared,'si')){strings.push(texts(part));if(strings.length%1000===0){progress('Textos lidos: '+strings.length.toLocaleString('pt-BR'));await new Promise<void>(r=>setTimeout(r,0))}}
+ const matrix:unknown[][]=[];progress('Lendo matrículas em partes...');
+ for await(const part of xmlElements(file,sheet,'row')){
+ const row:string[]=[];
+ for(const cell of part.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+ const address=attr(cell[1],'r'),col=address.match(/^[A-Z]+/)?.[0];if(!col)continue;
+ let i=0;for(const c of col)i=i*26+c.charCodeAt(0)-64;
+ const t=attr(cell[1],'t'),body=cell[2]||'',v=/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(body)?.[1]||'';
+ if(t==='s'&&v!==''&&strings[Number(v)]===undefined)throw Error('Referência de texto inválida no Excel.');
+ row[i-1]=t==='s'&&v!==''?strings[Number(v)]:t==='inlineStr'?texts(body):unxml(v);
+ }
+ if(row.some(v=>v!==''))matrix.push(row);
+ if(matrix.length%250===0){progress('Matrículas lidas: '+Math.max(0,matrix.length-1).toLocaleString('pt-BR'));await new Promise<void>(r=>setTimeout(r,0))}
+ }
+ if(!matrix.length||!matrix[0].includes('RESULTADOS_DISCIPLINAS'))throw Error('Formato de exportação acadêmica RM não reconhecido.');
+ strings.length=0;return matrix;
+}
+
 export type Entry={id:string,nome:string,turma?:string,segmento?:string,turno?:string,ano?:string,cargo?:string,ra?:string,responsavel?:string,cpf?:string,nascimento?:string,mae?:string,pai?:string,cidade?:string,uf?:string,nacionalidade?:string,cpfAluno?:string,sexo?:string,email?:string,telefone1?:string,telefone2?:string,telefone3?:string};
 export type Enrollment={aluno:string,turma:string,periodo:string,ano:string,situacao:string,curso:string,habilitacao:string,serie:string,codSituacao:string,codEscolaridade:string,codTurno:string,codHabilitacao:string,escola:string};
 export type Registry={alunos:Entry[],turmas:Entry[],funcionarios:Entry[],matriculas?:Enrollment[]};
@@ -28,12 +83,10 @@ export function RegistryPanel({registry,save}:{registry:Registry,save:(r:Registr
  const columns=['RA','NOME_ALUNO','DATA_NASCIMENTO','NOME_MAE','NOME_PAI','TURMA','SEGMENTO','TURNO','ANO_LETIVO','RESPONSAVEL_FINANCEIRO','CPF_RESPONSAVEL'];
  function downloadModel(){const book=XLSX.utils.book_new();const sheet=XLSX.utils.aoa_to_sheet([columns]);sheet['!cols']=columns.map(c=>({wch:Math.max(c.length+3,18)}));XLSX.utils.book_append_sheet(book,sheet,'Alunos');XLSX.writeFile(book,'Modelo_Cadastro_Alunos_SESI.xlsx')}
  async function importFile(file:File){setPending(null);setMsg('');setLoading(true);try{
- const book=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,cellHTML:false,cellStyles:false,cellFormula:false,cellText:false,dense:true,sheets:0});
- const sheet=book.Sheets[book.SheetNames[0]];
- const matrix=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',raw:false,blankrows:false,dateNF:'dd/mm/yyyy'});
- for(const name of book.SheetNames)delete book.Sheets[name];delete book.Strings;
+ let matrix=await readLargeRM(file,setMsg);
+ if(!matrix){const book=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,cellHTML:false,cellStyles:false,cellFormula:false,cellText:false,dense:true,sheets:0});const sheet=book.Sheets[book.SheetNames[0]];matrix=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',raw:false,blankrows:false,dateNF:'dd/mm/yyyy'});}
  if(!matrix.length)throw Error('Planilha vazia.');
- const headers=matrix[0].map(v=>norm(String(v)).replace(/[^a-z0-9]+/g,'_'));
+ const headers=Array.from(matrix[0],v=>norm(String(v??'')).replace(/[^a-z0-9]+/g,'_'));
  const rm=headers.includes('matricula')&&headers.includes('periodo_letivo');
  const required=rm?['matricula','nome_aluno','turma','curso','turno','periodo_letivo']:['ra','nome_aluno','turma','segmento','turno','ano_letivo'];
  if(required.some(k=>!headers.includes(k)))throw Error('Colunas obrigatórias ausentes: '+required.filter(k=>!headers.includes(k)).join(', '));
@@ -64,7 +117,7 @@ export function RegistryPanel({registry,save}:{registry:Registry,save:(r:Registr
  if(!old)added.add(ra);else if(!added.has(ra))updated.add(ra);persons.set(ra,entry);
  }
  next.alunos=[...next.alunos.filter(a=>!a.ra),...persons.values()];next.matriculas=[...records.values()];
- setPending({data:next,added:added.size,updated:updated.size,classes,records:valid,errors,academic,academicErrors,frequency,hours});
+ setMsg('Conferência concluída. Confira os totais antes de confirmar.');setPending({data:next,added:added.size,updated:updated.size,classes,records:valid,errors,academic,academicErrors,frequency,hours});
  }catch(e){setMsg(e instanceof Error?e.message:'Erro ao importar a planilha.')}finally{setLoading(false)}}
  async function confirmImport(){if(!pending||saving)return;setSaving(true);setMsg('');try{if(pending.academic.size)await writeAcademic(pending.academic);if(!save(pending.data))throw Error('Dados acadêmicos gravados, mas o cadastro não foi salvo. Confira o espaço local e repita a importação.');setMsg('Importação concluída. '+pending.academic.size+' vínculos acadêmicos gravados.');setPending(null)}catch(e){setMsg(e instanceof Error?e.message:'Falha ao salvar importação.')}finally{setSaving(false)}}
  async function showAcademic(m:Enrollment){const k=enrollmentKey(m);setAcademicView({key:k});try{const data=await readAcademic(k);setAcademicView(p=>p?.key===k?{key:k,data,error:data?undefined:'Sem resultados acadêmicos importados para este vínculo.'}:p)}catch{setAcademicView(p=>p?.key===k?{key:k,error:'Falha ao ler os resultados acadêmicos.'}:p)}}
