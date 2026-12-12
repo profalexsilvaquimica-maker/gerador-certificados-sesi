@@ -3,7 +3,7 @@ import {useState,useEffect} from 'react';
 import {enrollmentKey,readAcademic,writeAcademic,type Registry,type AcademicRecord,type Entry,type Enrollment} from '../declaracoes/registry';
 import {useCentralAuth,centralRequest} from '../auth-gate';
 async function gzipXml(xml:string){const bytes=new Uint8Array(await new Response(new Blob([xml]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return '\\x'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}
-async function unzipXml(hex:string){if(!/^\\\\x(?:[0-9a-f]{2})+$/i.test(hex))throw Error('Formato compactado inválido.');const bytes=Uint8Array.from(hex.slice(2).match(/../g)!,v=>parseInt(v,16));return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+async function unzipXml(hex:string){if(!hex.startsWith('\\x')||! /^(?:[0-9a-f]{2})+$/i.test(hex.slice(2)))throw Error('Formato compactado inválido.');const bytes=Uint8Array.from(hex.slice(2).match(/../g)!,v=>parseInt(v,16));return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 export default function SyncPanel({registry}:{registry:Registry}){
  const {session,check}=useCentralAuth();
  const [preview,setPreview]=useState<{counts:number[],raw:number,packed:number,missing:number}|null>(null);
