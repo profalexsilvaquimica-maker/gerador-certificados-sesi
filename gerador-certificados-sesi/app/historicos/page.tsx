@@ -44,15 +44,34 @@ export default function Historicos(){
  const getText=(e:Element)=>Array.from(e.getElementsByTagNameNS(ns,'t')).map(t=>t.textContent||'').join('');
  function replace(e:Element,v:string){const ts=Array.from(e.getElementsByTagNameNS(ns,'t'));if(!ts.length)throw Error('Campo do modelo sem texto editável.');ts[0].textContent=v;ts[0].setAttribute('xml:space','preserve');ts.slice(1).forEach(t=>t.textContent='')}
  const grade=tables.find(t=>getText(t).includes('FREQUÊNCIA ANUAL')&&getText(t).includes('MATEMÁTICA'));const traj=tables.find(t=>getText(t).includes('ESTABELECIMENTO DE ENSINO')&&getText(t).includes('CIDADE/UF'));if(!grade||!traj)throw Error('Tabelas institucionais não reconhecidas.');
+ // Equalize the nine grade columns without changing the table total width or typography.
+ const grid=direct(grade,'tblGrid')[0];const gridCols=grid?direct(grid,'gridCol'):[];
+ if(gridCols.length===11){
+ const widths=gridCols.slice(2).map(c=>Number(c.getAttributeNS(ns,'w')));const total=widths.reduce((a,b)=>a+b,0);
+ if(widths.every(w=>w>0)){
+ const base=Math.floor(total/9),extra=total%9;
+ const uniform=years.map((_,i)=>base+(i<extra?1:0));
+ gridCols.slice(2).forEach((c,i)=>c.setAttributeNS(ns,'w:w',String(uniform[i])));
+ for(const row of direct(grade,'tr')){
+ let col=0;for(const cell of direct(row,'tc')){const pr=direct(cell,'tcPr')[0];const span=pr?Number(direct(pr,'gridSpan')[0]?.getAttributeNS(ns,'val')||1):1;const width=pr&&direct(pr,'tcW')[0];if(width&&col>=2&&col+span<=11){width.setAttributeNS(ns,'w:w',String(uniform.slice(col-2,col-2+span).reduce((a,b)=>a+b,0)));width.setAttributeNS(ns,'w:type','dxa')}col+=span}
+ }
+ }
+ }
  function centerCell(cell:Element,horizontal:boolean){
  const elem=(n:string)=>doc.createElementNS(ns,'w:'+n);
  const set=(e:Element,n:string,v:string)=>e.setAttributeNS(ns,'w:'+n,v);
  function ensure(parent:Element,n:string,before:string[]){let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,Array.from(parent.children).find(x=>before.includes(x.localName))||null)}return child}
  const tcPr=ensure(cell,'tcPr',['p','tbl']);
  const va=ensure(tcPr,'vAlign',['hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);set(va,'val','center');
- if(horizontal)for(const para of direct(cell,'p')){
+ if(horizontal){
+ const mar=ensure(tcPr,'tcMar',['textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);
+ for(const side of ['top','left','bottom','right']){const m=ensure(mar,side,[]);set(m,'w','0');set(m,'type','dxa')}
+ }
+ for(const para of direct(cell,'p')){
  const pp=ensure(para,'pPr',['r','hyperlink','bookmarkStart','bookmarkEnd']);
- const jc=ensure(pp,'jc',['textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange']);set(jc,'val','center');
+ const spacing=ensure(pp,'spacing',['ind','contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','rPr','sectPr','pPrChange']);set(spacing,'before','0');set(spacing,'after','0');set(spacing,'line','240');set(spacing,'lineRule','auto');
+ if(horizontal){const ind=ensure(pp,'ind',['contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','rPr','sectPr','pPrChange']);for(const at of Array.from(ind.attributes))ind.removeAttributeNode(at);set(ind,'left','0');set(ind,'right','0');set(ind,'firstLine','0');const jc=ensure(pp,'jc',['textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange']);set(jc,'val','center');}
+
  }
  }
  for(const row of direct(grade,'tr')){
