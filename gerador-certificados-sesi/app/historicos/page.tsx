@@ -48,23 +48,31 @@ export default function Historicos(){
  const elem=(n:string)=>doc.createElementNS(ns,'w:'+n);
  const prop=(parent:Element,n:string)=>{let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,parent.firstChild)}return child};
  const set=(e:Element,n:string,v:string)=>e.setAttributeNS(ns,'w:'+n,v);
- const tcPr=prop(cell,'tcPr');let nowrap=direct(tcPr,'noWrap')[0];if(!nowrap){nowrap=elem('noWrap');const next=Array.from(tcPr.children).find(x=>['tcMar','textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange'].includes(x.localName));tcPr.insertBefore(nowrap,next||null)}set(nowrap,'val','1');if(kind==='frequency'){
- const val=printNumber(v,kind);
- const insert=(parent:Element,n:string,before:string[])=>{let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,Array.from(parent.children).find(x=>before.includes(x.localName))||null)}return child};
- const fit=direct(tcPr,'tcFitText')[0];if(fit)fit.remove();
- set(insert(tcPr,'vAlign',['hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']),'val','center');
- const mar=insert(tcPr,'tcMar',['textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);
- for(const side of ['top','left','bottom','right']){const m=insert(mar,side,[]);set(m,'w','0');set(m,'type','dxa')}
- for(const para of direct(cell,'p'))para.remove();
- const para=elem('p'),pp=elem('pPr'),spacing=elem('spacing'),ind=elem('ind'),jc=elem('jc'),run=elem('r'),rp=elem('rPr'),fonts=elem('rFonts'),sz=elem('sz'),szCs=elem('szCs'),t=elem('t');
- set(spacing,'before','0');set(spacing,'after','0');set(spacing,'line','240');set(spacing,'lineRule','auto');set(ind,'left','0');set(ind,'right','0');set(ind,'firstLine','0');set(jc,'val','center');
- for(const k of ['ascii','hAnsi','cs','eastAsia'])set(fonts,k,'Arial');
- set(sz,'val','14');set(szCs,'val','14');pp.append(spacing,ind,jc);rp.append(fonts,sz,szCs);t.textContent=val;run.append(rp,t);para.append(pp,run);cell.appendChild(para);
- return;
- }
+ const tcPr=prop(cell,'tcPr');let nowrap=direct(tcPr,'noWrap')[0];if(!nowrap){nowrap=elem('noWrap');const next=Array.from(tcPr.children).find(x=>['tcMar','textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange'].includes(x.localName));tcPr.insertBefore(nowrap,next||null)}set(nowrap,'val','1');if(kind==='frequency'){return;}
  for(const para of direct(cell,'p')){const pp=prop(para,'pPr');let jc=direct(pp,'jc')[0];if(!jc){jc=elem('jc');const next=Array.from(pp.children).find(x=>['textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange'].includes(x.localName));pp.insertBefore(jc,next||null)}set(jc,'val','center');
  for(const run of direct(para,'r')){const rp=prop(run,'rPr');for(const name of ['sz','szCs']){let sz=direct(rp,name)[0];if(!sz){sz=elem(name);const next=Array.from(rp.children).find(x=>(name==='sz'?['szCs']:[]).concat(['highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang','eastAsianLayout','specVanish','oMath','rPrChange']).includes(x.localName));rp.insertBefore(sz,next||null)}set(sz,'val',kind==='frequency'?'14':'16')}}}
- })}
+ });
+ if(name==='FREQUÊNCIA ANUAL %'){
+  const elem=(n:string)=>doc.createElementNS(ns,'w:'+n);
+  const set=(e:Element,n:string,v:string)=>e.setAttributeNS(ns,'w:'+n,v);
+  const insert=(parent:Element,n:string,before:string[])=>{let child=direct(parent,n)[0];if(!child){child=elem(n);parent.insertBefore(child,Array.from(parent.children).find(x=>before.includes(x.localName))||null)}return child};
+  for(let j=pos;j<cells.length;j++){
+   const cell=cells[j],isLabel=j===pos,val=getText(cell);
+   const tcPr=insert(cell,'tcPr',['p','tbl']);
+   for(const n of ['tcFitText','vAlign','tcMar','noWrap'])for(const el of direct(tcPr,n))el.remove();
+   const nowrap=insert(tcPr,'noWrap',['tcMar','textDirection','tcFitText','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);set(nowrap,'val','1');
+   const mar=insert(tcPr,'tcMar',['textDirection','vAlign','hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']);
+   for(const side of ['top','left','bottom','right']){const m=elem(side);set(m,'w',side==='left'&&isLabel?'40':'0');set(m,'type','dxa');mar.appendChild(m)}
+   set(insert(tcPr,'vAlign',['hideMark','headers','cellIns','cellDel','cellMerge','tcPrChange']),'val','center');
+   for(const para of direct(cell,'p'))para.remove();
+   const para=elem('p'),pp=elem('pPr'),spacing=elem('spacing'),ind=elem('ind'),jc=elem('jc'),alignment=elem('textAlignment'),run=elem('r'),rp=elem('rPr'),fonts=elem('rFonts'),bold=elem('b'),tracking=elem('spacing'),scale=elem('w'),position=elem('position'),sz=elem('sz'),szCs=elem('szCs'),t=elem('t');
+   set(spacing,'before','0');set(spacing,'after','0');set(spacing,'line','220');set(spacing,'lineRule','exact');set(ind,'left','0');set(ind,'right','0');set(ind,'firstLine','0');set(jc,'val',isLabel?'left':'center');set(alignment,'val','center');
+   for(const k of ['ascii','hAnsi','cs','eastAsia'])set(fonts,k,'Arial');
+   set(bold,'val',isLabel?'1':'0');set(tracking,'val','0');set(scale,'val','100');set(position,'val','0');set(sz,'val',isLabel?'20':'14');set(szCs,'val',isLabel?'20':'14');
+   pp.append(spacing,ind,jc,alignment);rp.append(fonts,bold,tracking,scale,position,sz,szCs);t.textContent=val;run.append(rp,t);para.append(pp,run);cell.appendChild(para);
+  }
+ }
+ }
  for(const row of direct(traj,'tr')){const cells=direct(row,'tc');const n=Number(getText(cells[0]||row).match(/^([1-9])\s*[º°ª]/)?.[1]);if(!n)continue;if(cells.length!==4)throw Error('Estrutura da trajetória incompatível.');const c=columns[n-1];replace(cells[1],c.ano);replace(cells[2],c.escola);replace(cells[3],c.cidade)}
  const birth=personal.nascimento.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);const longDate=(d:Date)=>d.toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}).toUpperCase();
  const fields:Record<string,string>={NOME:personal.nome.toUpperCase(),NASCIMENTO:birth?longDate(new Date(+birth[3],+birth[2]-1,+birth[1])):personal.nascimento,CIDADE:personal.cidade.toUpperCase(),UF:personal.uf.toUpperCase(),FILIACAO:[personal.pai,personal.mae].filter(Boolean).join(' E ').toUpperCase(),OBSERVACAO:obs,DATA_EMISSAO:longDate(new Date(date+'T12:00:00'))};
