@@ -72,8 +72,8 @@ export const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').
 export function useRegistry(){
  const [registry,setRegistry]=useState<Registry>(empty);
  const [error,setError]=useState('');
- useEffect(()=>{function read(){try{const s=localStorage.getItem(key);setRegistry(s?JSON.parse(s.startsWith('ZIP:')?new PizZip(s.slice(4),{base64:true}).file('cadastros.json')!.asText():s):empty)}catch{setError('Não foi possível ler os cadastros locais.')}}read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read)},[]);
- function save(next:Registry){try{const zip=new PizZip();zip.file('cadastros.json',JSON.stringify(next));localStorage.setItem(key,'ZIP:'+zip.generate({type:'base64',compression:'DEFLATE'}));setRegistry(next);setError('');return true}catch{setError('Não foi possível salvar neste navegador.');return false}}
+ useEffect(()=>{function read(){try{const s=localStorage.getItem(key);setRegistry(s?JSON.parse(s.startsWith('ZIP:')?new PizZip(s.slice(4),{base64:true}).file('cadastros.json')!.asText():s):empty)}catch{setError('Não foi possível ler os cadastros locais.')}}read();window.addEventListener('storage',read);window.addEventListener('cd-registry-change',read);return()=>{window.removeEventListener('storage',read);window.removeEventListener('cd-registry-change',read)}},[]);
+ function save(next:Registry,fromCloud=false){try{const zip=new PizZip();zip.file('cadastros.json',JSON.stringify(next));localStorage.setItem(key,'ZIP:'+zip.generate({type:'base64',compression:'DEFLATE'}));if(!fromCloud&&localStorage.getItem('cd-cloud-revision-v1'))localStorage.setItem('cd-cloud-dirty-v1',crypto.randomUUID());setRegistry(next);window.dispatchEvent(new Event('cd-registry-change'));setError('');return true}catch{setError('Não foi possível salvar neste navegador.');return false}}
  return {registry,save,error};
 }
 export function RegistryPanel({registry,save}:{registry:Registry,save:(r:Registry)=>boolean}){
