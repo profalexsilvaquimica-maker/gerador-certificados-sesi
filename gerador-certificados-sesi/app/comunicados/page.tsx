@@ -7,8 +7,11 @@ import {useCentralAuth,centralRequest} from '../auth-gate';
 import PizZip from 'pizzip';
 import Docxtemplater from 'docxtemplater';
 import {saveAs} from 'file-saver';
+import RichEditor from './rich-editor';
+import {plainHtml,parseRich,wordXml} from './rich-content';
+import {drawRichPdf} from './pdf-rich';
 
-type Draft={tipo:string,assunto:string,destinatario:string,turma:string,cidade:string,data:string,texto:string,assinatura:string,tamanho:number,alinhamento:'left'|'justify'|'center',modelo:boolean};
+type Draft={tipo:string,assunto:string,destinatario:string,turma:string,cidade:string,data:string,texto:string,html?:string,assinatura:string,tamanho:number,alinhamento:'left'|'justify'|'center',modelo:boolean};
 type Row={id:string,dados:Draft,revisao:number,atualizado_em:string,excluido:boolean};
 type Turma={id:string,dados:{nome:string,ano?:string,turno?:string,segmento?:string}};
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem'}).format(new Date());
@@ -39,16 +42,19 @@ async function makePdf(d:Draft){
  };
  line(d.cidade+', '+fmtDate(d.data)+'.',11,false,'right',5);
  line(d.assunto,16,true,'center',6);
- line(recipient(d),12,true,'left',6);line(d.texto,d.tamanho,false,d.alinhamento,8);
+ line(recipient(d),12,true,'left',6);y=drawRichPdf(pdf,parseRich(d.html??plainHtml(d.texto),d),y,next)+6;
  line(d.assinatura,12,true,'center');return pdf;
 }
 async function makeWord(d:Draft){
  const res=await fetch('/comunicado-modelo.docx');if(!res.ok)throw Error('Modelo Word indisponível.');
  const zip=new PizZip(await res.arrayBuffer());
- const xml=zip.file('word/document.xml')!.asText();
- zip.file('word/document.xml',xml.replace('w:val="both"','w:val="'+(d.alinhamento==='justify'?'both':d.alinhamento)+'"').replace('<w:sz w:val="26"/>','<w:sz w:val="'+d.tamanho*2+'"/>'));
- const doc=new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true});doc.render({...d,data:fmtDate(d.data),destinatario:recipient(d)});
- return doc.getZip().generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+ const marker='CD_RICH_BODY_8D48CC';
+ const doc=new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true});doc.render({...d,texto:marker,data:fmtDate(d.data),destinatario:recipient(d)});
+ const result=doc.getZip();const xml=result.file('word/document.xml')!.asText();
+ const para=xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)?.find(p=>p.includes(marker));
+ if(!para)throw Error('Não foi possível inserir o corpo formatado no Word.');
+ result.file('word/document.xml',xml.replace(para,()=>wordXml(parseRich(d.html??plainHtml(d.texto),d))));
+ return result.generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
 export default function Comunicados(){
  const {session,check}=useCentralAuth();
@@ -76,6 +82,7 @@ export default function Comunicados(){
   if(!canEdit||busy||!loaded)return;
   if(remove&&!confirm('Excluir este item do histórico?'))return;
   if(!remove&&!valid)return;
+  if(!remove&&JSON.stringify(draft).length>55000){setStatus('Comunicado muito extenso para salvar. Reduza o conteúdo ou divida em documentos menores.');return}
   setBusy(true);setStatus('');try{await check();const current=remove||editing;
    const path='/rest/v1/cd_comunicados'+(current?'?id=eq.'+current.id+'&revisao=eq.'+current.revisao+'&excluido=eq.false':'');
    const payload=remove?{excluido:true,revisao:remove.revisao+1,atualizado_em:new Date().toISOString()}:{dados:draft,revisao:current?current.revisao+1:1,atualizado_em:new Date().toISOString()};
@@ -93,13 +100,13 @@ export default function Comunicados(){
  return <main className="central comunicados"><header><div className="shell top"><div className="identity"><SchoolLogo/><div className="brandTitle"><span>SECRETARIA ESCOLAR</span><h1>Gerador de Comunicados</h1></div></div><Link className="outline" href="/">Voltar à Central</Link></div></header>
  <div className="shell workspace"><div className="com-grid"><section className="panel com-form"><div className="listHeading"><h2>{editing?'Editar comunicado':'Novo comunicado'}</h2><button className="outline" onClick={reset} disabled={busy}>Novo / limpar</button></div>
  <label>Tipo de comunicado (classificação interna)<select value={draft.tipo} onChange={e=>change('tipo',e.target.value)}>{[...new Set([...tipos,draft.tipo])].filter(Boolean).map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label>
- {examples.some(m=>m.tipo===draft.tipo)&&<div className="actions"><button type="button" className="outline" disabled={busy} onClick={()=>{const modelo=examples.find(m=>m.tipo===draft.tipo);if(modelo&&(!draft.texto||confirm('Substituir o texto atual pelo modelo?')))change('texto',modelo.texto)}}>Carregar texto do modelo</button></div>}
+ {examples.some(m=>m.tipo===draft.tipo)&&<div className="actions"><button type="button" className="outline" disabled={busy} onClick={()=>{const modelo=examples.find(m=>m.tipo===draft.tipo);if(modelo&&(!draft.texto||confirm('Substituir o texto atual pelo modelo?')))setDraft(p=>({...p,texto:modelo.texto,html:undefined}))}}>Carregar texto do modelo</button></div>}
  <label>Assunto (título do documento)<input maxLength={200} value={draft.assunto} onChange={e=>change('assunto',e.target.value)} placeholder="Ex.: COMUNICADO – MATERIAL DIDÁTICO 2027"/></label>
  <label>Destinatários<input list="com-dest" maxLength={200} value={draft.destinatario} onChange={e=>change('destinatario',e.target.value)}/><datalist id="com-dest">{['Pais e responsáveis','Alunos','Professores','Colaboradores','Comunidade escolar'].map(x=><option key={x} value={x}/>)}</datalist></label>
  <div className="com-pair"><label>Ano da turma<select value={year} onChange={e=>setYear(e.target.value)}><option value="">Todos</option>{years.map(x=><option key={x}>{x}</option>)}</select></label><label>Turma (opcional)<select value={draft.turma} onChange={e=>change('turma',e.target.value)}><option value="">Todas / não especificar</option>{draft.turma&&!turmas.some(t=>cls(t)===draft.turma&&(!year||t.dados.ano===year))&&<option>{draft.turma}</option>}{turmas.filter(t=>!year||t.dados.ano===year).sort((a,b)=>cls(a).localeCompare(cls(b))).map(t=><option key={t.id} value={cls(t)}>{cls(t)}</option>)}</select></label></div>
  <div className="com-pair"><label>Cidade<input maxLength={100} value={draft.cidade} onChange={e=>change('cidade',e.target.value)}/></label><label>Data<input type="date" value={draft.data} onChange={e=>change('data',e.target.value)}/></label></div>
  <div className="com-pair"><label>Tamanho do texto<select value={draft.tamanho} onChange={e=>change('tamanho',Number(e.target.value))}>{[11,12,14,16].map(x=><option key={x} value={x}>{x} pt</option>)}</select></label><label>Alinhamento<select value={draft.alinhamento} onChange={e=>change('alinhamento',e.target.value as Draft['alinhamento'])}><option value="justify">Justificado</option><option value="left">Esquerda</option><option value="center">Centralizado</option></select></label></div>
- <label>Texto do comunicado<textarea maxLength={20000} rows={12} value={draft.texto} onChange={e=>change('texto',e.target.value)} style={{fontSize:draft.tamanho+'pt',textAlign:draft.alinhamento}} placeholder="Digite o conteúdo do comunicado..."/></label>
+ <RichEditor html={draft.html} text={draft.texto} size={draft.tamanho} align={draft.alinhamento} onChange={(html,texto)=>setDraft(p=>({...p,html,texto}))}/>
  <label>Assinatura / cargo<textarea rows={2} maxLength={500} value={draft.assinatura} onChange={e=>change('assinatura',e.target.value)}/></label>
  <label className="com-check"><input type="checkbox" checked={draft.modelo} onChange={e=>change('modelo',e.target.checked)}/> Salvar como modelo reutilizável</label>
  <div className="actions"><button className="primary" disabled={!valid||busy||!loaded||!canEdit} onClick={()=>void persist()}>{busy?'Aguarde...':editing?'Atualizar no Supabase':'Salvar no Supabase'}</button><button className="outline" disabled={!valid||busy} onClick={()=>void exportFile('preview')}>Visualizar PDF</button><button className="outline" disabled={!valid||busy} onClick={()=>void exportFile('word')}>Word</button><button className="outline" disabled={!valid||busy} onClick={()=>void exportFile('pdf')}>PDF</button></div>
